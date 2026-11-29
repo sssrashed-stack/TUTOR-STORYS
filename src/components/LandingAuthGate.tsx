@@ -38,6 +38,18 @@ export const LandingAuthGate: React.FC<LandingAuthGateProps> = ({
   const [pendingNotice, setPendingNotice] = useState<string | null>(null);
   const [imgFailed, setImgFailed] = useState(false);
 
+  const parseAuthResponse = async (res: Response): Promise<Record<string, any>> => {
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      return (await res.json()) as Record<string, any>;
+    }
+    return {
+      error: isAr
+        ? `استجابة غير متوقعة من الخادم (HTTP ${res.status}). تأكد من تشغيل خادم Node.js.`
+        : `Unexpected server response (HTTP ${res.status}). Ensure the Node.js server is running.`,
+    };
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -51,7 +63,7 @@ export const LandingAuthGate: React.FC<LandingAuthGateProps> = ({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ username, password }),
         });
-        const data = await res.json();
+        const data = await parseAuthResponse(res);
         if (!res.ok) {
           setError(data.error || (isAr ? 'بيانات الدخول غير صحيحة.' : 'Invalid credentials.'));
           return;
@@ -391,7 +403,7 @@ export const LandingAuthGate: React.FC<LandingAuthGateProps> = ({
 
                   <div>
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                      {t.auth.username}
+                      {mode === 'login' ? t.auth.usernameOrEmail : t.auth.username}
                     </label>
                     <input
                       type="text"
@@ -400,7 +412,7 @@ export const LandingAuthGate: React.FC<LandingAuthGateProps> = ({
                       autoComplete="username"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
-                      placeholder="username"
+                      placeholder={mode === 'login' ? 'username / name@example.com' : 'username'}
                       className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
                     />
                   </div>

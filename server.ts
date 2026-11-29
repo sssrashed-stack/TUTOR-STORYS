@@ -32,6 +32,7 @@ import {
   getSessionUser,
   getUserById,
   getUserByUsername,
+  getUserByUsernameOrEmail,
   getUserProgressSnapshot,
   hasAdminConfigured,
   issuePasswordResetCode,
@@ -200,7 +201,7 @@ async function startServer() {
       return;
     }
 
-    const row = getUserByUsername(username);
+    const row = getUserByUsernameOrEmail(username);
     if (!row || !verifyPassword(password, row.password_hash)) {
       res.status(401).json({ error: 'Invalid username or password.' });
       return;

@@ -229,6 +229,19 @@ export function getUserByUsername(username: string): UserRow | undefined {
     .get(username.trim()) as UserRow | undefined;
 }
 
+export function getUserByUsernameOrEmail(identifier: string): UserRow | undefined {
+  const clean = identifier.trim();
+  const byUsername = getUserByUsername(clean);
+  if (byUsername) return byUsername;
+  if (clean.includes('@')) {
+    const matches = db
+      .prepare('SELECT * FROM users WHERE LOWER(email) = LOWER(?)')
+      .all(clean) as unknown as UserRow[];
+    if (matches.length === 1) return matches[0];
+  }
+  return undefined;
+}
+
 export function getUserById(id: string): UserRow | undefined {
   return db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
 }

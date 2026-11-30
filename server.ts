@@ -646,6 +646,9 @@ async function startServer() {
 
     app.use(vite.middlewares);
   } else {
+    app.use('/api', (_req, res) => {
+      res.status(404).json({ error: 'API route not found' });
+    });
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
     app.get(['/', '/index.php', '*'], (_req, res) => {
@@ -653,7 +656,10 @@ async function startServer() {
     });
   }
 
-  const port = 3000;
+  const port =
+    isProd && !process.env.K_SERVICE && process.env.PORT
+      ? Number(process.env.PORT) || 3000
+      : 3000;
   app.listen(port, '0.0.0.0', () => {
     console.log(`Tutor Story server running on http://0.0.0.0:${port}`);
   });

@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { createServer as createViteServer } from 'vite';
 import {
   BUILTIN_STORIES,
   BUILTIN_WORDS,
@@ -627,6 +626,7 @@ async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -656,13 +656,18 @@ async function startServer() {
     });
   }
 
-  const port =
-    isProd && !process.env.K_SERVICE && process.env.PORT
-      ? Number(process.env.PORT) || 3000
-      : 3000;
-  app.listen(port, '0.0.0.0', () => {
-    console.log(`Tutor Story server running on http://0.0.0.0:${port}`);
-  });
+  const rawEnvPort = isProd && !process.env.K_SERVICE ? process.env.PORT : undefined;
+  const numericPort = rawEnvPort ? Number(rawEnvPort) : 3000;
+  if (rawEnvPort && Number.isNaN(numericPort)) {
+    app.listen(rawEnvPort, () => {
+      console.log(`Tutor Story server running on socket ${rawEnvPort}`);
+    });
+  } else {
+    const listenPort = numericPort || 3000;
+    app.listen(listenPort, '0.0.0.0', () => {
+      console.log(`Tutor Story server running on http://0.0.0.0:${listenPort}`);
+    });
+  }
 }
 
 startServer().catch((err) => {

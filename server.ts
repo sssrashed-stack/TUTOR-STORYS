@@ -2,6 +2,11 @@ import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __serverDir = path.dirname(fileURLToPath(import.meta.url));
+const APP_ROOT =
+  path.basename(__serverDir) === 'dist' ? path.resolve(__serverDir, '..') : __serverDir;
 import {
   BUILTIN_STORIES,
   BUILTIN_WORDS,
@@ -635,7 +640,7 @@ async function startServer() {
     // Serve /index.php identically to / so PHP-format home entry URLs resolve smoothly
     app.get('/index.php', async (req, res, next) => {
       try {
-        const htmlPath = path.resolve(process.cwd(), 'index.html');
+        const htmlPath = path.resolve(APP_ROOT, 'index.html');
         let html = fs.readFileSync(htmlPath, 'utf-8');
         html = await vite.transformIndexHtml('/index.php', html);
         res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
@@ -649,7 +654,7 @@ async function startServer() {
     app.use('/api', (_req, res) => {
       res.status(404).json({ error: 'API route not found' });
     });
-    const distDir = path.resolve(process.cwd(), 'dist');
+    const distDir = path.resolve(APP_ROOT, 'dist');
     app.use(express.static(distDir));
     app.get(['/', '/index.php', '*'], (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
@@ -657,15 +662,18 @@ async function startServer() {
   }
 
   const rawEnvPort = isProd && !process.env.K_SERVICE ? process.env.PORT : undefined;
-  const numericPort = rawEnvPort ? Number(rawEnvPort) : 3000;
-  if (rawEnvPort && Number.isNaN(numericPort)) {
-    app.listen(rawEnvPort, () => {
-      console.log(`Tutor Story server running on socket ${rawEnvPort}`);
+  if (isProd && !process.env.K_SERVICE) {
+    const portOrSocket = rawEnvPort
+      ? Number.isNaN(Number(rawEnvPort))
+        ? rawEnvPort
+        : Number(rawEnvPort)
+      : 3000;
+    app.listen(portOrSocket, () => {
+      console.log(`Tutor Story server running on ${portOrSocket}`);
     });
   } else {
-    const listenPort = numericPort || 3000;
-    app.listen(listenPort, '0.0.0.0', () => {
-      console.log(`Tutor Story server running on http://0.0.0.0:${listenPort}`);
+    app.listen(3000, '0.0.0.0', () => {
+      console.log('Tutor Story server running on http://0.0.0.0:3000');
     });
   }
 }

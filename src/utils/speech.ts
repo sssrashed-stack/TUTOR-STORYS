@@ -98,6 +98,9 @@ class SpeechEngine {
       return;
     }
     window.speechSynthesis.cancel();
+    if (window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
+    }
     this.clearTimers();
 
     const utt = new SpeechSynthesisUtterance(text);

@@ -98,6 +98,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   const [selectedWord, setSelectedWord] = useState<VocabWord | null>(null);
   const [readingStory, setReadingStory] = useState(false);
   const [activeCharIdx, setActiveCharIdx] = useState(-1);
+  const [activeTappedWordKey, setActiveTappedWordKey] = useState<string | null>(null);
   const [sequencePlaying, setSequencePlaying] = useState<'none' | 'words' | 'words-ar'>('none');
   const [activeSeqWordId, setActiveSeqWordId] = useState<string | null>(null);
 
@@ -118,43 +119,88 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
     setReadingStory(false);
     setSequencePlaying('none');
     setActiveCharIdx(-1);
+    setActiveTappedWordKey(null);
   }, [story.id]);
 
   // Tokenize story preserving punctuation while highlighting the 15 target words in bold red
+  // and making every English word in the story clickable to hear its pronunciation
   const storySegments = useMemo(() => {
-    if (!storyTargetWords.length) return [{ text: story.text, word: null as VocabWord | null, start: 0 }];
-    const sortedWords = [...storyTargetWords]
-      .map((w) => escapeRegExp(w.word))
-      .sort((a, b) => b.length - a.length);
-    const regex = new RegExp(`\\b(${sortedWords.join('|')})\\b`, 'gi');
-    const parts: Array<{ text: string; word: VocabWord | null; start: number }> = [];
-    let lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(story.text)) !== null) {
-      if (match.index > lastIndex) {
-        parts.push({
-          text: story.text.slice(lastIndex, match.index),
+    const rawSegments: Array<{ text: string; word: VocabWord | null; start: number }> = [];
+
+    if (!storyTargetWords.length) {
+      rawSegments.push({ text: story.text, word: null, start: 0 });
+    } else {
+      const sortedWords = [...storyTargetWords]
+        .map((w) => escapeRegExp(w.word))
+        .sort((a, b) => b.length - a.length);
+      const regex = new RegExp(`\\b(${sortedWords.join('|')})\\b`, 'gi');
+      let lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = regex.exec(story.text)) !== null) {
+        if (match.index > lastIndex) {
+          rawSegments.push({
+            text: story.text.slice(lastIndex, match.index),
+            word: null,
+            start: lastIndex,
+          });
+        }
+        const matchedText = match[0];
+        const matchedVocab = targetWordLookup.get(matchedText.toLowerCase()) ?? null;
+        rawSegments.push({
+          text: matchedText,
+          word: matchedVocab,
+          start: match.index,
+        });
+        lastIndex = match.index + matchedText.length;
+      }
+      if (lastIndex < story.text.length) {
+        rawSegments.push({
+          text: story.text.slice(lastIndex),
           word: null,
           start: lastIndex,
         });
       }
-      const matchedText = match[0];
-      const matchedVocab = targetWordLookup.get(matchedText.toLowerCase()) ?? null;
-      parts.push({
-        text: matchedText,
-        word: matchedVocab,
-        start: match.index,
-      });
-      lastIndex = match.index + matchedText.length;
     }
-    if (lastIndex < story.text.length) {
-      parts.push({
-        text: story.text.slice(lastIndex),
-        word: null,
-        start: lastIndex,
-      });
+
+    const tokens: Array<{ text: string; word: VocabWord | null; isWord: boolean; start: number }> = [];
+    const wordSplitRegex = /([A-Za-z]+(?:['’\-][A-Za-z]+)*)/g;
+
+    for (const seg of rawSegments) {
+      if (seg.word) {
+        tokens.push({ text: seg.text, word: seg.word, isWord: true, start: seg.start });
+        continue;
+      }
+      let cursor = 0;
+      let m: RegExpExecArray | null;
+      wordSplitRegex.lastIndex = 0;
+      while ((m = wordSplitRegex.exec(seg.text)) !== null) {
+        if (m.index > cursor) {
+          tokens.push({
+            text: seg.text.slice(cursor, m.index),
+            word: null,
+            isWord: false,
+            start: seg.start + cursor,
+          });
+        }
+        tokens.push({
+          text: m[0],
+          word: null,
+          isWord: true,
+          start: seg.start + m.index,
+        });
+        cursor = m.index + m[0].length;
+      }
+      if (cursor < seg.text.length) {
+        tokens.push({
+          text: seg.text.slice(cursor),
+          word: null,
+          isWord: false,
+          start: seg.start + cursor,
+        });
+      }
     }
-    return parts;
+
+    return tokens;
   }, [story.text, storyTargetWords, targetWordLookup]);
 
   const handlePlayStory = () => {
@@ -165,6 +211,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
       return;
     }
     setSequencePlaying('none');
+    setActiveTappedWordKey(null);
     setReadingStory(true);
     speechEngine.speakStoryWithTracking(
       story.text,
@@ -187,6 +234,8 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
       return;
     }
     setReadingStory(false);
+    setActiveCharIdx(-1);
+    setActiveTappedWordKey(null);
     setSequencePlaying(mode);
     speechEngine.speakWordSequence(
       storyTargetWords,
@@ -201,9 +250,27 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
     );
   };
 
-  const handleTapTargetWord = (vocab: VocabWord) => {
+  const handleTapStoryWord = (wordText: string, key: string) => {
+    setReadingStory(false);
+    setActiveCharIdx(-1);
+    setSequencePlaying('none');
+    setActiveSeqWordId(null);
+    setActiveTappedWordKey(key);
+    speechEngine.speakText(wordText, accent, speechRate, () => {
+      setActiveTappedWordKey((prev) => (prev === key ? null : prev));
+    });
+  };
+
+  const handleTapTargetWord = (vocab: VocabWord, key?: string) => {
+    setReadingStory(false);
+    setActiveCharIdx(-1);
+    setSequencePlaying('none');
+    setActiveSeqWordId(null);
     if (translateSpeechEnabled) {
-      speechEngine.speakText(vocab.word, accent, speechRate);
+      if (key) setActiveTappedWordKey(key);
+      speechEngine.speakText(vocab.word, accent, speechRate, () => {
+        if (key) setActiveTappedWordKey((prev) => (prev === key ? null : prev));
+      });
     }
     setSelectedWord(vocab);
   };
@@ -401,31 +468,64 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
           </div>
         </div>
 
-        {/* Always LTR Story Body with Bold Red Target Words */}
+        {/* Tap-to-Listen Helper Note */}
+        <p className="mt-4 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+          <Volume2 className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+          <span>
+            {isAr
+              ? 'انقر على أي كلمة داخل القصة للاستماع إلى نطقها، وعلى الكلمات الحمراء لعرض الترجمة والأمثلة.'
+              : 'Tap any word in the story to hear its pronunciation, or tap red words for meaning and examples.'}
+          </span>
+        </p>
+
+        {/* Always LTR Story Body with Bold Red Target Words & Tap-to-Listen on Every Word */}
         <div
           dir="ltr"
-          className={`mt-6 text-left text-slate-800 dark:text-slate-200 max-w-3xl select-text ${FONT_SIZE_CLASSES[fontSize]}`}
+          className={`mt-4 text-left text-slate-800 dark:text-slate-200 max-w-3xl select-text ${FONT_SIZE_CLASSES[fontSize]}`}
         >
           {storySegments.map((seg, i) => {
+            const tokenKey = `seg-${i}-${seg.start}`;
             const isCurrentlySpoken =
               activeCharIdx >= 0 &&
               activeCharIdx >= seg.start &&
-              activeCharIdx < seg.start + seg.text.length + 6;
+              activeCharIdx < seg.start + seg.text.length + 2;
+            const isTapped = activeTappedWordKey === tokenKey;
 
             if (seg.word) {
               return (
                 <button
                   key={`${seg.word.id}-${i}`}
                   type="button"
-                  onClick={() => handleTapTargetWord(seg.word!)}
-                  className={`font-bold text-red-700 dark:text-red-400 underline decoration-red-300 dark:decoration-red-700/70 underline-offset-4 hover:bg-red-50 dark:hover:bg-red-950/40 rounded px-0.5 transition-colors cursor-pointer ${
-                    isCurrentlySpoken ? 'bg-amber-200/70 dark:bg-amber-500/30' : ''
+                  onClick={() => handleTapTargetWord(seg.word!, tokenKey)}
+                  className={`inline p-0 border-0 bg-transparent font-bold text-red-700 dark:text-red-400 underline decoration-red-300 dark:decoration-red-700/70 underline-offset-4 hover:bg-red-50 dark:hover:bg-red-950/40 rounded px-0.5 transition-colors cursor-pointer ${
+                    isCurrentlySpoken || isTapped ? 'bg-amber-200/80 dark:bg-amber-500/30' : ''
                   }`}
                 >
                   {seg.text}
                 </button>
               );
             }
+
+            if (seg.isWord) {
+              return (
+                <button
+                  key={tokenKey}
+                  type="button"
+                  onClick={() => handleTapStoryWord(seg.text, tokenKey)}
+                  title={isAr ? 'انقر للاستماع لنطق الكلمة' : 'Tap to listen'}
+                  className={`inline p-0 border-0 bg-transparent font-inherit text-inherit align-baseline rounded px-0.5 transition-colors cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/50 hover:text-blue-700 dark:hover:text-blue-300 ${
+                    isTapped
+                      ? 'bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-200 underline decoration-blue-400 underline-offset-4'
+                      : isCurrentlySpoken
+                      ? 'bg-amber-100/80 dark:bg-amber-500/25'
+                      : ''
+                  }`}
+                >
+                  {seg.text}
+                </button>
+              );
+            }
+
             return (
               <span
                 key={`txt-${i}`}

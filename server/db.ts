@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath } from 'node:url';
 import type {
   CEFRLevel,
   PasswordResetRequestPublic,
@@ -17,8 +18,14 @@ import type {
   WritingSubmission,
 } from '../src/types.ts';
 
+const __dbModuleDir = path.dirname(fileURLToPath(import.meta.url));
+const APP_ROOT =
+  path.basename(__dbModuleDir) === 'dist'
+    ? path.resolve(__dbModuleDir, '..')
+    : path.resolve(__dbModuleDir, '..');
+
 function resolveWritableDataDir(): string {
-  const preferred = path.resolve(process.cwd(), 'data');
+  const preferred = path.resolve(APP_ROOT, 'data');
   try {
     if (!fs.existsSync(preferred)) {
       fs.mkdirSync(preferred, { recursive: true });

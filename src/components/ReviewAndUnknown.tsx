@@ -51,6 +51,7 @@ export const ReviewAndUnknown: React.FC<ReviewAndUnknownProps> = ({
     titleAr: string;
     text: string;
   } | null>(null);
+  const [activeAiWordKey, setActiveAiWordKey] = useState<string | null>(null);
   const [reminderEnabled, setReminderEnabled] = useState(false);
 
   const dueWords = useMemo(() => {
@@ -182,35 +183,92 @@ export const ReviewAndUnknown: React.FC<ReviewAndUnknownProps> = ({
     }
   };
 
+  const speakAiStoryWord = (wordText: string, key: string) => {
+    setActiveAiWordKey(key);
+    speechEngine.speakText(wordText, accent, speechRate, () => {
+      setActiveAiWordKey((prev) => (prev === key ? null : prev));
+    });
+  };
+
   const renderHighlightedEphemeral = (text: string) => {
     const wordsList = unknownWords.slice(0, 12);
-    if (!wordsList.length) return text;
     const map = new Map(wordsList.map((w) => [w.word.toLowerCase(), w]));
-    const regex = new RegExp(
-      `\\b(${wordsList.map((w) => escapeRegExp(w.word)).join('|')})\\b`,
-      'gi'
-    );
-    const parts: React.ReactNode[] = [];
-    let last = 0;
-    let m: RegExpExecArray | null;
-    while ((m = regex.exec(text)) !== null) {
-      if (m.index > last) parts.push(text.slice(last, m.index));
-      const matched = map.get(m[0].toLowerCase());
-      parts.push(
-        <button
-          key={`${m.index}-${m[0]}`}
-          type="button"
-          onClick={() => matched && speechEngine.speakText(matched.word, accent, speechRate)}
-          title={matched?.translationAr}
-          className="font-bold text-red-700 dark:text-red-400 underline decoration-red-300 underline-offset-4 px-0.5 cursor-pointer"
-        >
-          {m[0]}
-        </button>
+    const rawChunks: Array<{ text: string; matchedTitle?: string }> = [];
+
+    if (!wordsList.length) {
+      rawChunks.push({ text });
+    } else {
+      const regex = new RegExp(
+        `\\b(${wordsList.map((w) => escapeRegExp(w.word)).join('|')})\\b`,
+        'gi'
       );
-      last = m.index + m[0].length;
+      let last = 0;
+      let m: RegExpExecArray | null;
+      while ((m = regex.exec(text)) !== null) {
+        if (m.index > last) rawChunks.push({ text: text.slice(last, m.index) });
+        const matched = map.get(m[0].toLowerCase());
+        rawChunks.push({ text: m[0], matchedTitle: matched?.translationAr });
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) rawChunks.push({ text: text.slice(last) });
     }
-    if (last < text.length) parts.push(text.slice(last));
-    return parts;
+
+    const nodes: React.ReactNode[] = [];
+    const wordSplit = /([A-Za-z]+(?:['’\-][A-Za-z]+)*)/g;
+
+    rawChunks.forEach((chunk, ci) => {
+      if (chunk.matchedTitle !== undefined) {
+        const key = `ai-target-${ci}`;
+        const active = activeAiWordKey === key;
+        nodes.push(
+          <button
+            key={key}
+            type="button"
+            onClick={() => speakAiStoryWord(chunk.text, key)}
+            title={chunk.matchedTitle}
+            className={`inline p-0 border-0 bg-transparent font-bold text-red-700 dark:text-red-400 underline decoration-red-300 underline-offset-4 px-0.5 rounded cursor-pointer hover:bg-red-50 dark:hover:bg-red-950/40 ${
+              active ? 'bg-amber-200/80 dark:bg-amber-500/30' : ''
+            }`}
+          >
+            {chunk.text}
+          </button>
+        );
+        return;
+      }
+
+      let cursor = 0;
+      let wm: RegExpExecArray | null;
+      wordSplit.lastIndex = 0;
+      while ((wm = wordSplit.exec(chunk.text)) !== null) {
+        if (wm.index > cursor) {
+          nodes.push(
+            <span key={`ai-sep-${ci}-${cursor}`}>{chunk.text.slice(cursor, wm.index)}</span>
+          );
+        }
+        const key = `ai-w-${ci}-${wm.index}`;
+        const active = activeAiWordKey === key;
+        const wordSurface = wm[0];
+        nodes.push(
+          <button
+            key={key}
+            type="button"
+            onClick={() => speakAiStoryWord(wordSurface, key)}
+            title={isAr ? 'انقر للاستماع لنطق الكلمة' : 'Tap to listen'}
+            className={`inline p-0 border-0 bg-transparent font-inherit text-inherit align-baseline rounded px-0.5 transition-colors cursor-pointer hover:bg-blue-100/70 dark:hover:bg-blue-900/50 hover:text-blue-700 dark:hover:text-blue-300 ${
+              active ? 'bg-blue-200/80 dark:bg-blue-800/60 text-blue-900 dark:text-blue-200' : ''
+            }`}
+          >
+            {wordSurface}
+          </button>
+        );
+        cursor = wm.index + wm[0].length;
+      }
+      if (cursor < chunk.text.length) {
+        nodes.push(<span key={`ai-end-${ci}`}>{chunk.text.slice(cursor)}</span>);
+      }
+    });
+
+    return nodes;
   };
 
   const activeUnknown = unknownWords[practiceIdx % Math.max(1, unknownWords.length)];

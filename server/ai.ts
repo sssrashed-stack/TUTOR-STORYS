@@ -26,7 +26,7 @@ function getAiClient(): GoogleGenAI {
 export async function generateEphemeralStory(params: {
   words: Array<{ word: string; translationAr: string }>;
   level: CEFRLevel;
-}): Promise<{ title: string; titleAr: string; text: string }> {
+}): Promise<{ title: string; titleAr: string; text: string; textAr: string }> {
   const ai = getAiClient();
   const wordList = params.words.map((w) => w.word).join(', ');
 
@@ -34,10 +34,10 @@ export async function generateEphemeralStory(params: {
     model: 'gemini-4-hydrogen',
     contents: `Write an engaging, motivating short English story (around 95-115 words) tailored for CEFR level ${params.level}.
 You MUST naturally include EVERY ONE of these target words verbatim (exact spelling): ${wordList}.
-Make the plot interesting and encouraging for an adult/young-adult learner. Keep sentences clear and appropriate for level ${params.level}. Also provide a concise English title and an Arabic title.`,
+Make the plot interesting and encouraging for an adult/young-adult learner. Keep sentences clear and appropriate for level ${params.level}. Also provide a concise English title, an Arabic title, and a natural full Arabic translation of the story (textAr).`,
     config: {
       systemInstruction:
-        'You are an expert English language storyteller for Arabic-speaking learners. Produce natural, uplifting, culturally respectful stories.',
+        'You are an expert English language storyteller for Arabic-speaking learners. Produce natural, uplifting, culturally respectful stories with accurate Arabic translations.',
       responseMimeType: 'application/json',
       responseSchema: {
         type: Type.OBJECT,
@@ -45,14 +45,20 @@ Make the plot interesting and encouraging for an adult/young-adult learner. Keep
           title: { type: Type.STRING, description: 'Short engaging English title' },
           titleAr: { type: Type.STRING, description: 'Natural Arabic translation of the title' },
           text: { type: Type.STRING, description: 'The 95-115 word English story containing all target words' },
+          textAr: { type: Type.STRING, description: 'Natural Arabic translation of the full English story' },
         },
-        required: ['title', 'titleAr', 'text'],
+        required: ['title', 'titleAr', 'text', 'textAr'],
       },
     },
   });
 
   const raw = (response.text ?? '{}').trim();
-  const parsed = JSON.parse(raw) as { title?: string; titleAr?: string; text?: string };
+  const parsed = JSON.parse(raw) as {
+    title?: string;
+    titleAr?: string;
+    text?: string;
+    textAr?: string;
+  };
   if (!parsed.text) {
     throw new Error('AI did not return a valid story.');
   }
@@ -60,6 +66,7 @@ Make the plot interesting and encouraging for an adult/young-adult learner. Keep
     title: parsed.title || 'Your Custom Practice Story',
     titleAr: parsed.titleAr || 'قصتك التدريبية المخصصة',
     text: parsed.text,
+    textAr: parsed.textAr || '',
   };
 }
 

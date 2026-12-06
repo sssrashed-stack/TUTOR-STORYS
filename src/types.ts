@@ -64,6 +64,7 @@ export interface Story {
   level: CEFRLevel;
   category: WordCategory;
   text: string;
+  textAr?: string;
   wordCount: number;
   estimatedMinutes: number;
   targetWordIds: string[];

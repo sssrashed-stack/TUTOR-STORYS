@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, BookOpen, Check, Download, Play, Sparkles, Volume2 } from 'lucide-react';
+import { Bell, BookOpen, Check, Download, Languages, Play, Sparkles, Volume2 } from 'lucide-react';
 import type {
   AccentType,
   CEFRLevel,
@@ -50,7 +50,9 @@ export const ReviewAndUnknown: React.FC<ReviewAndUnknownProps> = ({
     title: string;
     titleAr: string;
     text: string;
+    textAr?: string;
   } | null>(null);
+  const [showAiTranslation, setShowAiTranslation] = useState(false);
   const [activeAiWordKey, setActiveAiWordKey] = useState<string | null>(null);
   const [reminderEnabled, setReminderEnabled] = useState(false);
 
@@ -537,19 +539,56 @@ export const ReviewAndUnknown: React.FC<ReviewAndUnknownProps> = ({
                       </p>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => speechEngine.speakText(ephemeralStory.text, accent, speechRate)}
-                    className="min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
-                  >
-                    <Play className="w-4 h-4" />
-                    <span>{isAr ? 'استمع للقصة' : 'Listen'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => speechEngine.speakText(ephemeralStory.text, accent, speechRate)}
+                      className="min-h-[44px] px-4 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Play className="w-4 h-4" />
+                      <span>{isAr ? 'استمع للقصة' : 'Listen'}</span>
+                    </button>
+                    {ephemeralStory.textAr && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAiTranslation((v) => !v)}
+                        className="min-h-[44px] px-3.5 rounded-xl border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-blue-800 dark:text-blue-300 text-xs font-semibold inline-flex items-center gap-2 cursor-pointer"
+                      >
+                        <Languages className="w-4 h-4" />
+                        <span>
+                          {showAiTranslation
+                            ? isAr
+                              ? 'إخفاء الترجمة'
+                              : 'Hide Translation'
+                            : isAr
+                            ? 'ترجمة القصة'
+                            : 'Translate Story'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <p dir="ltr" className="text-left text-base leading-8 text-slate-800 dark:text-slate-200">
                   {renderHighlightedEphemeral(ephemeralStory.text)}
                 </p>
+
+                {showAiTranslation && ephemeralStory.textAr && (
+                  <div
+                    dir="rtl"
+                    className="p-4 rounded-xl bg-white/80 dark:bg-slate-900/80 border border-blue-200 dark:border-blue-800/80 text-right space-y-1.5"
+                  >
+                    <p className="text-xs font-bold text-blue-800 dark:text-blue-300">
+                      {isAr ? 'ترجمة القصة (العربية)' : 'Story Translation (Arabic)'}
+                    </p>
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      {ephemeralStory.titleAr}
+                    </p>
+                    <p className="text-base leading-8 text-slate-800 dark:text-slate-200">
+                      {ephemeralStory.textAr}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 

@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Headphones,
+  Languages,
   Pause,
   Play,
   Square,
@@ -95,6 +96,7 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
   const t = UI_TEXT[lang];
 
   const [translateSpeechEnabled, setTranslateSpeechEnabled] = useState(true);
+  const [showTranslation, setShowTranslation] = useState(false);
   const [selectedWord, setSelectedWord] = useState<VocabWord | null>(null);
   const [readingStory, setReadingStory] = useState(false);
   const [activeCharIdx, setActiveCharIdx] = useState(-1);
@@ -439,6 +441,20 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
 
             <button
               type="button"
+              onClick={() => setShowTranslation((v) => !v)}
+              aria-pressed={showTranslation}
+              className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
+                showTranslation
+                  ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-700 text-blue-800 dark:text-blue-300'
+                  : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <Languages className="w-4 h-4" />
+              <span>{showTranslation ? t.reader.hideTranslation : t.reader.translateStory}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onToggleBookmark(story.id, !isBookmarked)}
               aria-label={isBookmarked ? t.reader.bookmarked : t.reader.bookmark}
               aria-pressed={isBookmarked}
@@ -536,6 +552,59 @@ export const StoryReader: React.FC<StoryReaderProps> = ({
             );
           })}
         </div>
+
+        {/* Language-Aware Story Translation Panel */}
+        {showTranslation && (
+          <div className="mt-6 max-w-3xl rounded-2xl border border-blue-200 dark:border-blue-800/80 bg-blue-50/60 dark:bg-blue-950/30 p-4 sm:p-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-blue-800 dark:text-blue-300">
+                <Languages className="w-4 h-4 shrink-0" />
+                <span>{t.reader.storyTranslationTitle}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTranslation(false)}
+                aria-label={t.reader.hideTranslation}
+                className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {isAr ? (
+              story.textAr ? (
+                <div dir="rtl" className="text-right space-y-2">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    {story.titleAr}
+                  </p>
+                  <p className={`text-slate-800 dark:text-slate-200 ${FONT_SIZE_CLASSES[fontSize]}`}>
+                    {story.textAr}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-600 dark:text-slate-300">
+                  الترجمة غير متوفرة لهذه القصة حاليًا.
+                </p>
+              )
+            ) : (
+              <div className="space-y-3">
+                <p dir="ltr" className="text-xs text-slate-600 dark:text-slate-300 text-left">
+                  The story above is written in English ({story.level}). Below is its Arabic translation and key vocabulary reference:
+                </p>
+                {story.textAr && (
+                  <div dir="rtl" className="text-right space-y-1.5 pt-2 border-t border-blue-200/70 dark:border-blue-800/60">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                      {story.titleAr}
+                    </p>
+                    <p className={`text-slate-800 dark:text-slate-200 ${FONT_SIZE_CLASSES[fontSize]}`}>
+                      {story.textAr}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Prev / Next Story Navigation + Flashcards/Quiz Launchers */}
         <div className="mt-8 pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
